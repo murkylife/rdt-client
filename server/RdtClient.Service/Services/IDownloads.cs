@@ -9,6 +9,7 @@ public interface IDownloads
     Task<Download?> GetById(Guid downloadId);
     Task<Download?> Get(Guid torrentId, String path);
     Task<DownloadAddResult> TryAddForTorrent(Guid torrentId, DownloadInfo downloadInfo);
+    Task QueueWebDownloadCheck(Guid downloadId, Int32 webDownloadId, DateTimeOffset checkAt);
     Task UpdateUnrestrictedLink(Guid downloadId, String unrestrictedLink);
     Task UpdatePath(Guid downloadId, String path);
     Task UpdateFileName(Guid downloadId, String fileName);
@@ -19,8 +20,11 @@ public interface IDownloads
     Task UpdateUnpackingFinished(Guid downloadId, DateTimeOffset? dateTime);
     Task UpdateCompleted(Guid downloadId, DateTimeOffset? dateTime);
     Task UpdateError(Guid downloadId, String? error);
+    Task UpdateLastError(Guid downloadId, String? lastError);
+    Task UpdateSize(Guid downloadId, Int64 size);
     Task UpdateRetryCount(Guid downloadId, Int32 retryCount);
     Task UpdateRemoteId(Guid downloadId, String remoteId);
     Task DeleteForTorrent(Guid torrentId);
     Task Reset(Guid downloadId, DateTimeOffset? downloadQueued = null);
+    Task<String?> SwitchToNextMirror(Guid downloadId);
 }
