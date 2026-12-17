@@ -840,13 +840,32 @@ public class Torrents(
         }
     }
 
-    public async Task<(String Link, String? FileName)> UnrestrictLink(Guid downloadId)
+    public async Task<(String? Link, String? FileName)> UnrestrictLink(Guid downloadId)
     {
         var download = await downloads.GetById(downloadId) ?? throw new($"Download with ID {downloadId} not found");
 
         Log("Unrestricting link", download, download.Torrent);
 
-        if (download.RetryCount > 0)
+        if (download.Torrent!.Type == DownloadType.Ddl && DebridClient is TorBoxDebridClient torBox)
+        {
+            // TorBox fetches each hoster link first. Poll on later ticks without spending retries or switching mirrors.
+            if (download.TorBoxWebDownloadId is not { } webId)
+            {
+                webId = await torBox.AddWebDownload(download.Path);
+            }
+            else if (await torBox.GetWebDownloadLink(webId) is { } ready)
+            {
+                await downloads.UpdateUnrestrictedLink(downloadId, ready.Link);
+
+                return ready;
+            }
+
+            await downloads.QueueWebDownloadCheck(downloadId, webId, DateTimeOffset.UtcNow.AddSeconds(15));
+
+            return (null, null);
+        }
+
+        if (download.RetryCount > 0 && download.Torrent.Type != DownloadType.Ddl)
         {
             var refreshedPath = await TryRefreshDownloadPath(download);
 

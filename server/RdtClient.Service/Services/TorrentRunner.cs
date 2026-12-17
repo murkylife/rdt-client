@@ -540,9 +540,20 @@ public class TorrentRunner(
                     {
                         if (download.Link == null)
                         {
+                            if (torrent.Type == DownloadType.Ddl && currentNextAllowedAt > DateTimeOffset.UtcNow)
+                            {
+                                continue;
+                            }
+
                             Log($"Unrestricting links", download, torrent);
 
                             var (downloadLink, providerFileName) = await torrents.UnrestrictLink(download.DownloadId);
+
+                            if (downloadLink == null)
+                            {
+                                continue;
+                            }
+
                             download.Link = downloadLink;
 
                             if (download.FileName == null)
@@ -554,6 +565,12 @@ public class TorrentRunner(
                                 download.FileName = fileName;
                             }
                         }
+                    }
+                    catch (RateLimitException ex) when (torrent.Type == DownloadType.Ddl)
+                    {
+                        await SetRateLimit(ex.RetryAfter, ex.Message);
+
+                        return;
                     }
                     catch (Exception ex)
                     {

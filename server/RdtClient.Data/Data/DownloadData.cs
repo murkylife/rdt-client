@@ -101,6 +101,21 @@ public class DownloadData(DataContext dataContext, ILogger<DownloadData>? logger
         }
     }
 
+    public async Task QueueWebDownloadCheck(Guid downloadId, Int32 webDownloadId, DateTimeOffset checkAt)
+    {
+        var download = await dataContext.Downloads.FirstOrDefaultAsync(m => m.DownloadId == downloadId);
+
+        if (download == null)
+        {
+            return;
+        }
+
+        download.TorBoxWebDownloadId = webDownloadId;
+        download.DownloadQueued = checkAt;
+
+        await dataContext.SaveChangesAsync();
+    }
+
     public async Task UpdateUnrestrictedLink(Guid downloadId, String unrestrictedLink)
     {
         var dbDownload = await dataContext.Downloads
@@ -328,6 +343,12 @@ public class DownloadData(DataContext dataContext, ILogger<DownloadData>? logger
                                           .FirstOrDefaultAsync(m => m.DownloadId == downloadId)
                          ?? throw new($"Cannot find download with ID {downloadId}");
 
+        // A local transfer retry only needs a fresh CDN URL. A failed provider job needs a new submission.
+        if (dbDownload.Link == null)
+        {
+            dbDownload.TorBoxWebDownloadId = null;
+        }
+
         dbDownload.RetryCount = 0;
         dbDownload.Link = null;
         dbDownload.Added = DateTimeOffset.UtcNow;
@@ -363,6 +384,7 @@ public class DownloadData(DataContext dataContext, ILogger<DownloadData>? logger
         dbDownload.Mirrors = mirrors.Length > 1 ? String.Join('\n', mirrors.Skip(1)) : null;
         dbDownload.FileName = null;
         dbDownload.RemoteId = null;
+        dbDownload.TorBoxWebDownloadId = null;
 
         await dataContext.SaveChangesAsync();
 
